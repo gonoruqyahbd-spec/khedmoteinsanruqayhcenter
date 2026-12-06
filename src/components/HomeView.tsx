@@ -1,9 +1,12 @@
-import { ArrowRight, Phone, Quote } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Phone, Quote } from 'lucide-react';
 import {
   BLOG_POSTS,
   BlogPost,
+  BookingServiceCategory,
   DIAGNOSIS_CATEGORIES,
   DiagnosisCategoryId,
+  HIJAMA_INFO,
+  HIJAMA_SERVICES,
   PageId,
   PRODUCT_SLOTS,
   ProductSlot,
@@ -19,6 +22,7 @@ interface HomeViewProps {
   onOpenResourceCategory: (category: ResourceCategoryId) => void;
   onSelectBlogPost: (post: BlogPost) => void;
   onOrderProduct: (product: ProductSlot) => void;
+  onBookHijama: (category: BookingServiceCategory, topic: string) => void;
 }
 
 export default function HomeView({
@@ -27,6 +31,7 @@ export default function HomeView({
   onOpenResourceCategory,
   onSelectBlogPost,
   onOrderProduct,
+  onBookHijama,
 }: HomeViewProps) {
   const featuredProducts = PRODUCT_SLOTS.filter((p) => p.featured);
   const featuredBlogs = BLOG_POSTS.filter((b) => b.featured);
@@ -184,6 +189,75 @@ export default function HomeView({
                   </div>
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 3.5: SUNNAH HIJAMA SERVICE SHOWCASE */}
+      <section className="bg-[#F4EAD5]/45 border-t border-[#3B2314]/10 py-20 lg:py-24 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch">
+          <div className="lg:col-span-5">
+            <div className="h-full min-h-[290px] lg:min-h-[420px] rounded-3xl overflow-hidden border border-[#3B2314]/15 bg-[#23140B] shadow-sm">
+              <img
+                src={HIJAMA_INFO.image}
+                alt="সুন্নাহ হিজামা ও প্রাকৃতিক চিকিৎসা ব্যবস্থা"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 flex flex-col justify-center">
+            <p className="text-sm font-semibold text-[#6E5544]">
+              রুকইয়াহর পাশাপাশি সুন্নাহ চিকিৎসা · বগুড়া ও ফরিদপুর
+            </p>
+            <h2
+              className="mt-2 font-serif font-bold text-[#3B2314] leading-[1.2]"
+              style={{ fontSize: 'clamp(1.9rem, 3.3vw, 2.85rem)' }}
+            >
+              স্বাস্থ্যসম্মত <span className="text-[#6E452B]">সুন্নাহ হিজামা সেবা</span>
+            </h2>
+            <p className="mt-4 text-base leading-[1.8] text-[#4E2F1B]">
+              {HIJAMA_INFO.intro}
+            </p>
+
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {HIJAMA_SERVICES.map((service) => (
+                <div
+                  key={service.id}
+                  className="bg-white/90 border border-[#3B2314]/12 rounded-2xl p-4"
+                >
+                  <p className="font-serif text-base font-bold text-[#3B2314] flex items-center gap-2">
+                    <CheckCircle2
+                      className="w-4 h-4 text-[#54321D] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{service.title}</span>
+                  </p>
+                  <p className="mt-1.5 text-xs sm:text-sm text-[#6E5544]">
+                    {service.subtitle}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <button
+                type="button"
+                onClick={() => onBookHijama('হিজামা', 'সুন্নাহ পয়েন্ট হিজামা')}
+                className="btn-chocolate px-7 py-3.5 rounded-full text-sm sm:text-base font-semibold cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <span>হিজামা অ্যাপয়েন্টমেন্ট নিন</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('hijama')}
+                className="btn-cream-light px-7 py-3.5 rounded-full text-sm sm:text-base font-bold cursor-pointer whitespace-nowrap"
+              >
+                হিজামা বিস্তারিত জানুন
+              </button>
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Copy,
@@ -8,7 +9,12 @@ import {
   Phone,
   X,
 } from 'lucide-react';
-import { ProductSlot, SITE_INFO } from '../data/siteData';
+import {
+  BOOKING_TOPICS_BY_CATEGORY,
+  BookingServiceCategory,
+  ProductSlot,
+  SITE_INFO,
+} from '../data/siteData';
 
 function toBengaliDigits(value: string | number): string {
   return String(value).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
@@ -30,20 +36,92 @@ function triggerWhatsAppLink(url: string): void {
   document.body.removeChild(link);
 }
 
+type BookingFieldKey =
+  | 'name'
+  | 'phone'
+  | 'age'
+  | 'gender'
+  | 'address'
+  | 'serviceCategory'
+  | 'mode'
+  | 'topic'
+  | 'date'
+  | 'slot';
+
+const BOOKING_FIELD_ORDER: BookingFieldKey[] = [
+  'name',
+  'phone',
+  'age',
+  'gender',
+  'address',
+  'serviceCategory',
+  'mode',
+  'topic',
+  'date',
+  'slot',
+];
+
 /* ===================== APPOINTMENT BOOKING VIEW ===================== */
-export function AppointmentView() {
+export function AppointmentView({
+  initialCategory = '',
+  initialTopic = '',
+}: {
+  initialCategory?: BookingServiceCategory | '';
+  initialTopic?: string;
+}) {
+  const [serviceCategory, setServiceCategory] = useState<
+    BookingServiceCategory | ''
+  >(initialCategory);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [age, setAge] = useState('');
-  const [gender, setGender] = useState<'পুরুষ' | 'মহিলা' | 'শিশু'>('পুরুষ');
+  const [gender, setGender] = useState<'পুরুষ' | 'মহিলা' | 'শিশু' | ''>('');
   const [address, setAddress] = useState('');
-  const [mode, setMode] = useState<'বগুড়া' | 'ফরিদপুর' | 'অনলাইন'>('বগুড়া');
-  const [topic, setTopic] = useState('ব্যক্তিগত রুকইয়াহ সেশন');
+  const [mode, setMode] = useState<'বগুড়া' | 'ফরিদপুর' | 'অনলাইন' | ''>('');
+  const [topic, setTopic] = useState(initialTopic);
   const [date, setDate] = useState('');
-  const [slot, setSlot] = useState('সকাল ৮:০০ – দুপুর ১:০০');
+  const [slot, setSlot] = useState('');
   const [notes, setNotes] = useState('');
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<BookingFieldKey, string>>
+  >({});
   const [copied, setCopied] = useState(false);
+
+  const fieldRefs = useRef<Record<BookingFieldKey, HTMLDivElement | null>>({
+    name: null,
+    phone: null,
+    age: null,
+    gender: null,
+    address: null,
+    serviceCategory: null,
+    mode: null,
+    topic: null,
+    date: null,
+    slot: null,
+  });
+
+  useEffect(() => {
+    setServiceCategory(initialCategory);
+    setTopic(initialTopic);
+    setFieldErrors({});
+  }, [initialCategory, initialTopic]);
+
+  const clearFieldError = (key: BookingFieldKey) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleCategoryChange = (cat: BookingServiceCategory) => {
+    setServiceCategory(cat);
+    setTopic('');
+    clearFieldError('serviceCategory');
+    clearFieldError('topic');
+  };
+
   const [confirmation, setConfirmation] = useState<{
     refNo: string;
     name: string;
@@ -62,31 +140,66 @@ export function AppointmentView() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const cleaned = phone.replace(/[^\d০-৯]/g, '');
+    const errors: Partial<Record<BookingFieldKey, string>> = {};
+    const cleanedPhone = phone.replace(/[^\d০-৯]/g, '');
+    const cleanedAge = age.replace(/[^\d০-৯]/g, '');
+
     if (!name.trim()) {
-      setError('অনুগ্রহ করে রোগী বা আবেদনকারীর পূর্ণ নাম লিখুন।');
-      return;
+      errors.name = 'অনুগ্রহ করে রোগীর পূর্ণ নাম লিখুন।';
     }
-    if (cleaned.length < 11) {
-      setError('অনুগ্রহ করে সঠিক ১১ ডিজিটের মোবাইল নম্বর লিখুন।');
-      return;
+    if (!phone.trim()) {
+      errors.phone = 'অনুগ্রহ করে মোবাইল নম্বর লিখুন।';
+    } else if (cleanedPhone.length < 11) {
+      errors.phone = 'সঠিক ১১ ডিজিটের মোবাইল নম্বর লিখুন।';
+    }
+    if (!age.trim() || cleanedAge.length === 0) {
+      errors.age = 'অনুগ্রহ করে রোগীর বয়স লিখুন।';
+    }
+    if (!gender) {
+      errors.gender = 'অনুগ্রহ করে রোগীর ধরন নির্বাচন করুন।';
     }
     if (!address.trim()) {
-      setError('অনুগ্রহ করে আপনার জেলা বা বর্তমান ঠিকানা লিখুন।');
-      return;
+      errors.address = 'অনুগ্রহ করে আপনার ঠিকানা / জেলা লিখুন।';
+    }
+    if (!serviceCategory) {
+      errors.serviceCategory = 'অনুগ্রহ করে সেবার ক্যাটাগরি নির্বাচন করুন।';
+    }
+    if (!mode) {
+      errors.mode = 'অনুগ্রহ করে শাখা অথবা অনলাইন মাধ্যম নির্বাচন করুন।';
+    }
+    if (!topic) {
+      errors.topic = 'অনুগ্রহ করে নির্দিষ্ট সেবার ধরন নির্বাচন করুন।';
     }
     if (!date) {
-      setError('অনুগ্রহ করে পছন্দের তারিখ নির্বাচন করুন।');
+      errors.date = 'অনুগ্রহ করে পছন্দের তারিখ নির্বাচন করুন।';
+    }
+    if (!slot) {
+      errors.slot = 'অনুগ্রহ করে সুবিধাজনক সময় নির্বাচন করুন।';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      const firstMissing = BOOKING_FIELD_ORDER.find((key) => errors[key]);
+      if (firstMissing) {
+        const container = fieldRefs.current[firstMissing];
+        if (container) {
+          container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const focusable = container.querySelector<HTMLElement>(
+            'input, select, button'
+          );
+          if (focusable) {
+            window.setTimeout(() => focusable.focus({ preventScroll: true }), 260);
+          }
+        }
+      }
       return;
     }
 
-    setError('');
+    setFieldErrors({});
     const rand = Math.floor(1000 + Math.random() * 9000);
     const refNo = `কেআই-${toBengaliDigits(rand)}`;
     const formattedDate = toBengaliDigits(date);
-    const formattedAge = age.trim()
-      ? `${toBengaliDigits(age.trim())} বছর`
-      : 'উল্লেখ করা হয়নি';
+    const formattedAge = `${toBengaliDigits(age.trim())} বছর`;
     const trimmedNotes = notes.trim() || 'বিশেষ কোনো বিবরণ যুক্ত করা হয়নি';
 
     const whatsappMessage = [
@@ -98,6 +211,7 @@ export function AppointmentView() {
       `*মোবাইল নম্বর:* ${phone.trim()}`,
       `*বয়স ও ধরন:* ${formattedAge} (${gender})`,
       `*ঠিকানা:* ${address.trim()}`,
+      `*মূল সেবা:* ${serviceCategory}`,
       `*পরামর্শের শাখা / মাধ্যম:* ${mode}`,
       `*সেবার ধরন:* ${topic}`,
       `*পছন্দের তারিখ:* ${formattedDate}`,
@@ -152,8 +266,9 @@ export function AppointmentView() {
             অ্যাপয়েন্টমেন্ট বুক করুন
           </h1>
           <p className="mt-3 text-sm sm:text-[15px] leading-[1.8] text-[#4E2F1B]">
-            ফর্মটি পূরণ করে সাবমিট করলেই আপনার সব তথ্য সুন্দরভাবে সাজানো
-            বার্তা আকারে সরাসরি আমাদের হোয়াটসঅ্যাপ নম্বরে চলে যাবে।
+            রুকইয়াহ পরামর্শ, সুন্নাহ হিজামা কিংবা উভয় সমন্বিত সেবার জন্য
+            ফর্মটি পূরণ করে সাবমিট করলেই আপনার সব তথ্য সুন্দরভাবে সাজানো বার্তা
+            আকারে সরাসরি আমাদের হোয়াটসঅ্যাপ নম্বরে চলে যাবে।
           </p>
 
           <div className="mt-7 pt-6 border-t border-[#3B2314]/15 space-y-4 text-sm">
@@ -256,8 +371,15 @@ export function AppointmentView() {
                     setName('');
                     setPhone('');
                     setAge('');
+                    setGender('');
                     setAddress('');
+                    setServiceCategory('');
+                    setMode('');
+                    setTopic('');
+                    setDate('');
+                    setSlot('');
                     setNotes('');
+                    setFieldErrors({});
                   }}
                   className="text-sm font-semibold text-[#6E452B] hover:text-[#3B2314] hover:underline cursor-pointer"
                 >
@@ -266,80 +388,172 @@ export function AppointmentView() {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <h2 className="font-serif text-xl font-bold text-[#3B2314]">
-                আবেদনকারীর তথ্য পূরণ করুন
-              </h2>
+            <form onSubmit={handleSubmit} noValidate className="space-y-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-serif text-xl font-bold text-[#3B2314]">
+                  আবেদনকারীর তথ্য পূরণ করুন
+                </h2>
+                <p className="text-xs font-medium text-[#6E5544]">
+                  <span className="text-red-600 font-bold">*</span> চিহ্নিত
+                  সবগুলো ঘর পূরণ করা বাধ্যতামূলক
+                </p>
+              </div>
 
-              {error && (
-                <div className="bg-[#3B2314] text-[#FAF5EB] text-sm px-4 py-3 rounded-xl">
-                  {error}
+              {Object.keys(fieldErrors).length > 0 && (
+                <div
+                  role="alert"
+                  className="bg-red-50 border border-red-300 text-red-800 text-sm px-4 py-3 rounded-xl flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 mt-0.5 text-red-600 shrink-0" />
+                  <span>
+                    অনুগ্রহ করে লাল চিহ্নিত বাধ্যতামূলক ঘরগুলো সঠিকভাবে পূরণ
+                    করে পুনরায় সাবমিট করুন।
+                  </span>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div
+                  ref={(el) => {
+                    fieldRefs.current.name = el;
+                  }}
+                >
                   <label
                     htmlFor="booking-name"
-                    className="block text-sm font-semibold text-[#3B2314] mb-1.5"
+                    className={`block text-sm font-semibold mb-1.5 ${
+                      fieldErrors.name ? 'text-red-700' : 'text-[#3B2314]'
+                    }`}
                   >
-                    রোগীর পূর্ণ নাম *
+                    রোগীর পূর্ণ নাম <span className="text-red-600">*</span>
                   </label>
                   <input
                     id="booking-name"
                     type="text"
+                    required
+                    aria-invalid={!!fieldErrors.name}
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      clearFieldError('name');
+                    }}
                     placeholder="আপনার পূর্ণ নাম লিখুন"
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-[#3B2314]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#3B2314]"
+                    className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      fieldErrors.name
+                        ? 'bg-red-50/50 border-2 border-red-600 focus:ring-red-200'
+                        : 'bg-white border border-[#3B2314]/20 focus:ring-[#3B2314]'
+                    }`}
                   />
+                  {fieldErrors.name && (
+                    <p className="mt-1.5 text-xs font-semibold text-red-600">
+                      {fieldErrors.name}
+                    </p>
+                  )}
                 </div>
-                <div>
+
+                <div
+                  ref={(el) => {
+                    fieldRefs.current.phone = el;
+                  }}
+                >
                   <label
                     htmlFor="booking-phone"
-                    className="block text-sm font-semibold text-[#3B2314] mb-1.5"
+                    className={`block text-sm font-semibold mb-1.5 ${
+                      fieldErrors.phone ? 'text-red-700' : 'text-[#3B2314]'
+                    }`}
                   >
-                    মোবাইল নম্বর *
+                    মোবাইল নম্বর <span className="text-red-600">*</span>
                   </label>
                   <input
                     id="booking-phone"
                     type="tel"
+                    required
+                    aria-invalid={!!fieldErrors.phone}
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      clearFieldError('phone');
+                    }}
                     placeholder="০১৭XXXXXXXX"
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-[#3B2314]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#3B2314]"
+                    className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      fieldErrors.phone
+                        ? 'bg-red-50/50 border-2 border-red-600 focus:ring-red-200'
+                        : 'bg-white border border-[#3B2314]/20 focus:ring-[#3B2314]'
+                    }`}
                   />
+                  {fieldErrors.phone && (
+                    <p className="mt-1.5 text-xs font-semibold text-red-600">
+                      {fieldErrors.phone}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div
+                  ref={(el) => {
+                    fieldRefs.current.age = el;
+                  }}
+                >
                   <label
                     htmlFor="booking-age"
-                    className="block text-sm font-semibold text-[#3B2314] mb-1.5"
+                    className={`block text-sm font-semibold mb-1.5 ${
+                      fieldErrors.age ? 'text-red-700' : 'text-[#3B2314]'
+                    }`}
                   >
-                    রোগীর বয়স (ঐচ্ছিক)
+                    রোগীর বয়স <span className="text-red-600">*</span>
                   </label>
                   <input
                     id="booking-age"
                     type="text"
+                    required
+                    aria-invalid={!!fieldErrors.age}
                     value={age}
-                    onChange={(e) => setAge(e.target.value)}
+                    onChange={(e) => {
+                      setAge(e.target.value);
+                      clearFieldError('age');
+                    }}
                     placeholder="যেমন: ২৮"
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-[#3B2314]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#3B2314]"
+                    className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      fieldErrors.age
+                        ? 'bg-red-50/50 border-2 border-red-600 focus:ring-red-200'
+                        : 'bg-white border border-[#3B2314]/20 focus:ring-[#3B2314]'
+                    }`}
                   />
+                  {fieldErrors.age && (
+                    <p className="mt-1.5 text-xs font-semibold text-red-600">
+                      {fieldErrors.age}
+                    </p>
+                  )}
                 </div>
-                <div>
-                  <p className="text-sm font-semibold text-[#3B2314] mb-1.5">
-                    রোগীর ধরন
+
+                <div
+                  ref={(el) => {
+                    fieldRefs.current.gender = el;
+                  }}
+                >
+                  <p
+                    className={`text-sm font-semibold mb-1.5 ${
+                      fieldErrors.gender ? 'text-red-700' : 'text-[#3B2314]'
+                    }`}
+                  >
+                    রোগীর ধরন <span className="text-red-600">*</span>
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div
+                    className={`grid grid-cols-3 gap-2 rounded-xl transition-colors ${
+                      fieldErrors.gender
+                        ? 'p-1.5 bg-red-50/60 border-2 border-red-600'
+                        : ''
+                    }`}
+                  >
                     {(['পুরুষ', 'মহিলা', 'শিশু'] as const).map((g) => (
                       <button
                         key={g}
                         type="button"
-                        onClick={() => setGender(g)}
-                        className={`py-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
+                        onClick={() => {
+                          setGender(g);
+                          clearFieldError('gender');
+                        }}
+                        className={`py-2.5 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                           gender === g
                             ? 'bg-[#3B2314] text-[#FAF5EB] border-[#3B2314]'
                             : 'bg-white text-[#4E2F1B] border-[#3B2314]/20 hover:bg-[#F4EAD5]/60'
@@ -349,36 +563,131 @@ export function AppointmentView() {
                       </button>
                     ))}
                   </div>
+                  {fieldErrors.gender && (
+                    <p className="mt-1.5 text-xs font-semibold text-red-600">
+                      {fieldErrors.gender}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <div>
+              <div
+                ref={(el) => {
+                  fieldRefs.current.address = el;
+                }}
+              >
                 <label
                   htmlFor="booking-address"
-                  className="block text-sm font-semibold text-[#3B2314] mb-1.5"
+                  className={`block text-sm font-semibold mb-1.5 ${
+                    fieldErrors.address ? 'text-red-700' : 'text-[#3B2314]'
+                  }`}
                 >
-                  ঠিকানা / জেলা *
+                  ঠিকানা / জেলা <span className="text-red-600">*</span>
                 </label>
                 <input
                   id="booking-address"
                   type="text"
+                  required
+                  aria-invalid={!!fieldErrors.address}
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    clearFieldError('address');
+                  }}
                   placeholder="যেমন: কলোনি, বগুড়া বা ফরিদপুর"
-                  className="w-full px-4 py-3 rounded-xl bg-white border border-[#3B2314]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#3B2314]"
+                  className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                    fieldErrors.address
+                      ? 'bg-red-50/50 border-2 border-red-600 focus:ring-red-200'
+                      : 'bg-white border border-[#3B2314]/20 focus:ring-[#3B2314]'
+                  }`}
                 />
+                {fieldErrors.address && (
+                  <p className="mt-1.5 text-xs font-semibold text-red-600">
+                    {fieldErrors.address}
+                  </p>
+                )}
               </div>
 
-              <div>
-                <p className="text-sm font-semibold text-[#3B2314] mb-2">
-                  পরামর্শের শাখা / মাধ্যম নির্বাচন করুন *
+              <div
+                ref={(el) => {
+                  fieldRefs.current.serviceCategory = el;
+                }}
+              >
+                <p
+                  className={`text-sm font-semibold mb-2 ${
+                    fieldErrors.serviceCategory
+                      ? 'text-red-700'
+                      : 'text-[#3B2314]'
+                  }`}
+                >
+                  সেবার ক্যাটাগরি নির্বাচন করুন{' '}
+                  <span className="text-red-600">*</span>
                 </p>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-xl transition-colors ${
+                    fieldErrors.serviceCategory
+                      ? 'p-1.5 bg-red-50/60 border-2 border-red-600'
+                      : ''
+                  }`}
+                >
+                  {(
+                    ['রুকইয়াহ', 'হিজামা', 'রুকইয়াহ ও হিজামা'] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => handleCategoryChange(cat)}
+                      className={`py-3 px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                        serviceCategory === cat
+                          ? 'bg-[#3B2314] text-[#FAF5EB] border-[#3B2314]'
+                          : 'bg-white text-[#4E2F1B] border-[#3B2314]/20 hover:bg-[#F4EAD5]/60'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                {fieldErrors.serviceCategory && (
+                  <p className="mt-1.5 text-xs font-semibold text-red-600">
+                    {fieldErrors.serviceCategory}
+                  </p>
+                )}
+                {serviceCategory && serviceCategory !== 'রুকইয়াহ' && (
+                  <p className="mt-2 text-xs text-[#6E5544]">
+                    সরাসরি সুন্নাহ হিজামা সেবা আমাদের বগুড়া ও ফরিদপুর শাখায়
+                    নারী ও পুরুষের পৃথক পর্দাশীল ব্যবস্থায় প্রদান করা হয়।
+                  </p>
+                )}
+              </div>
+
+              <div
+                ref={(el) => {
+                  fieldRefs.current.mode = el;
+                }}
+              >
+                <p
+                  className={`text-sm font-semibold mb-2 ${
+                    fieldErrors.mode ? 'text-red-700' : 'text-[#3B2314]'
+                  }`}
+                >
+                  পরামর্শের শাখা / মাধ্যম নির্বাচন করুন{' '}
+                  <span className="text-red-600">*</span>
+                </p>
+                <div
+                  className={`grid grid-cols-3 gap-2.5 rounded-xl transition-colors ${
+                    fieldErrors.mode
+                      ? 'p-1.5 bg-red-50/60 border-2 border-red-600'
+                      : ''
+                  }`}
+                >
                   {(['বগুড়া', 'ফরিদপুর', 'অনলাইন'] as const).map((option) => (
                     <button
                       key={option}
                       type="button"
-                      onClick={() => setMode(option)}
+                      onClick={() => {
+                        setMode(option);
+                        clearFieldError('mode');
+                      }}
                       className={`py-3 px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                         mode === option
                           ? 'bg-[#3B2314] text-[#FAF5EB] border-[#3B2314]'
@@ -389,70 +698,130 @@ export function AppointmentView() {
                     </button>
                   ))}
                 </div>
+                {fieldErrors.mode && (
+                  <p className="mt-1.5 text-xs font-semibold text-red-600">
+                    {fieldErrors.mode}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div
+                  ref={(el) => {
+                    fieldRefs.current.topic = el;
+                  }}
+                >
                   <label
                     htmlFor="booking-topic"
-                    className="block text-sm font-semibold text-[#3B2314] mb-1.5"
+                    className={`block text-sm font-semibold mb-1.5 ${
+                      fieldErrors.topic ? 'text-red-700' : 'text-[#3B2314]'
+                    }`}
                   >
-                    সেবার ধরন
+                    নির্দিষ্ট সেবার ধরন <span className="text-red-600">*</span>
                   </label>
                   <select
                     id="booking-topic"
+                    required
+                    aria-invalid={!!fieldErrors.topic}
                     value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-[#3B2314]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#3B2314]"
+                    onChange={(e) => {
+                      setTopic(e.target.value);
+                      clearFieldError('topic');
+                    }}
+                    className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      fieldErrors.topic
+                        ? 'bg-red-50/50 border-2 border-red-600 focus:ring-red-200'
+                        : 'bg-white border border-[#3B2314]/20 focus:ring-[#3B2314]'
+                    }`}
                   >
-                    <option value="ব্যক্তিগত রুকইয়াহ সেশন">
-                      ব্যক্তিগত রুকইয়াহ সেশন
+                    <option value="">
+                      {serviceCategory
+                        ? '— সেবার ধরন নির্বাচন করুন —'
+                        : '— প্রথমে সেবার ক্যাটাগরি বেছে নিন —'}
                     </option>
-                    <option value="বদনজর ও জাদু পরামর্শ">
-                      বদনজর ও জাদু পরামর্শ
-                    </option>
-                    <option value="জিনের উপদ্রব ও পারিবারিক অশান্তি">
-                      জিনের উপদ্রব ও পারিবারিক অশান্তি
-                    </option>
-                    <option value="ওয়াসওয়াসা ও মানসিক কাউন্সেলিং">
-                      ওয়াসওয়াসা ও মানসিক কাউন্সেলিং
-                    </option>
-                    <option value="সেলফ-রুকইয়াহ গাইডলাইন">
-                      সেলফ-রুকইয়াহ গাইডলাইন
-                    </option>
+                    {serviceCategory &&
+                      BOOKING_TOPICS_BY_CATEGORY[serviceCategory].map(
+                        (serviceOption) => (
+                          <option key={serviceOption} value={serviceOption}>
+                            {serviceOption}
+                          </option>
+                        )
+                      )}
                   </select>
+                  {fieldErrors.topic && (
+                    <p className="mt-1.5 text-xs font-semibold text-red-600">
+                      {fieldErrors.topic}
+                    </p>
+                  )}
                 </div>
 
-                <div>
+                <div
+                  ref={(el) => {
+                    fieldRefs.current.date = el;
+                  }}
+                >
                   <label
                     htmlFor="booking-date"
-                    className="block text-sm font-semibold text-[#3B2314] mb-1.5"
+                    className={`block text-sm font-semibold mb-1.5 ${
+                      fieldErrors.date ? 'text-red-700' : 'text-[#3B2314]'
+                    }`}
                   >
-                    পছন্দের তারিখ *
+                    পছন্দের তারিখ <span className="text-red-600">*</span>
                   </label>
                   <input
                     id="booking-date"
                     type="date"
+                    required
+                    aria-invalid={!!fieldErrors.date}
                     value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-[#3B2314]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#3B2314]"
+                    onChange={(e) => {
+                      setDate(e.target.value);
+                      clearFieldError('date');
+                    }}
+                    className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      fieldErrors.date
+                        ? 'bg-red-50/50 border-2 border-red-600 focus:ring-red-200'
+                        : 'bg-white border border-[#3B2314]/20 focus:ring-[#3B2314]'
+                    }`}
                   />
+                  {fieldErrors.date && (
+                    <p className="mt-1.5 text-xs font-semibold text-red-600">
+                      {fieldErrors.date}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <div>
+              <div
+                ref={(el) => {
+                  fieldRefs.current.slot = el;
+                }}
+              >
                 <label
                   htmlFor="booking-slot"
-                  className="block text-sm font-semibold text-[#3B2314] mb-1.5"
+                  className={`block text-sm font-semibold mb-1.5 ${
+                    fieldErrors.slot ? 'text-red-700' : 'text-[#3B2314]'
+                  }`}
                 >
-                  সুবিধাজনক সময় (প্রতিদিন সকাল ৮:০০ – রাত ১০:০০)
+                  সুবিধাজনক সময় (প্রতিদিন সকাল ৮:০০ – রাত ১০:০০){' '}
+                  <span className="text-red-600">*</span>
                 </label>
                 <select
                   id="booking-slot"
+                  required
+                  aria-invalid={!!fieldErrors.slot}
                   value={slot}
-                  onChange={(e) => setSlot(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-white border border-[#3B2314]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#3B2314]"
+                  onChange={(e) => {
+                    setSlot(e.target.value);
+                    clearFieldError('slot');
+                  }}
+                  className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                    fieldErrors.slot
+                      ? 'bg-red-50/50 border-2 border-red-600 focus:ring-red-200'
+                      : 'bg-white border border-[#3B2314]/20 focus:ring-[#3B2314]'
+                  }`}
                 >
+                  <option value="">— সুবিধাজনক সময় নির্বাচন করুন —</option>
                   <option value="সকাল ৮:০০ – দুপুর ১:০০">
                     সকাল ৮:০০ – দুপুর ১:০০
                   </option>
@@ -463,6 +832,11 @@ export function AppointmentView() {
                     সন্ধ্যা ৬:০০ – রাত ১০:০০
                   </option>
                 </select>
+                {fieldErrors.slot && (
+                  <p className="mt-1.5 text-xs font-semibold text-red-600">
+                    {fieldErrors.slot}
+                  </p>
+                )}
               </div>
 
               <div>

@@ -10,6 +10,7 @@ interface NavbarProps {
 
 const NAV_LINKS: { id: PageId; label: string }[] = [
   { id: 'about', label: 'আমাদের সম্পর্কে' },
+  { id: 'hijama', label: 'হিজামা' },
   { id: 'courses', label: 'কোর্সসমূহ' },
   { id: 'products', label: 'পণ্যসমূহ' },
   { id: 'blog', label: 'ব্লগ' },
@@ -52,7 +53,7 @@ export default function Navbar({
 
           {/* Zone 2: Primary Bengali Navigation Links */}
           <nav
-            className="hidden xl:flex items-center gap-6"
+            className="hidden xl:flex items-center gap-5"
             aria-label="প্রধান নেভিগেশন"
           >
             {NAV_LINKS.map((link) => {

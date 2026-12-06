@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Navbar from './components/Navbar';
 import HomeView from './components/HomeView';
+import HijamaView from './components/HijamaView';
 import Footer from './components/Footer';
 import {
   AboutView,
@@ -20,6 +21,7 @@ import {
 import {
   BlogPost,
   BlogTagId,
+  BookingServiceCategory,
   DiagnosisCategoryId,
   PageId,
   ProductSlot,
@@ -34,8 +36,9 @@ declare global {
 }
 
 const PAGE_TITLES: Record<PageId, string> = {
-  home: `${SITE_INFO.brandName} — কুরআন ও সুন্নাহভিত্তিক রুকইয়াহ সেবা`,
+  home: `${SITE_INFO.brandName} — কুরআন ও সুন্নাহভিত্তিক রুকইয়াহ ও হিজামা সেবা`,
   about: `আমাদের সম্পর্কে — ${SITE_INFO.brandName}`,
+  hijama: `সুন্নাহ হিজামা সেবা — ${SITE_INFO.brandName}`,
   courses: `কোর্সসমূহ — ${SITE_INFO.brandName}`,
   products: `পণ্যসমূহ — ${SITE_INFO.brandName}`,
   blog: `ব্লগ ও প্রবন্ধসমূহ — ${SITE_INFO.brandName}`,
@@ -58,6 +61,10 @@ export default function App() {
   const [orderModalProduct, setOrderModalProduct] =
     useState<ProductSlot | null>(null);
   const [signedInUser, setSignedInUser] = useState<string | null>(null);
+  const [bookingPreset, setBookingPreset] = useState<{
+    category: BookingServiceCategory | '';
+    topic: string;
+  }>({ category: '', topic: '' });
   const isInitialLoad = useRef(true);
 
   useEffect(() => {
@@ -92,6 +99,9 @@ export default function App() {
     if (page !== 'blog') {
       setSelectedBlogPost(null);
     }
+    if (page === 'appointment') {
+      setBookingPreset({ category: '', topic: '' });
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -117,6 +127,15 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleBookHijama = (
+    category: BookingServiceCategory,
+    topic: string
+  ) => {
+    setBookingPreset({ category, topic });
+    setActivePage('appointment');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#3B2314]">
       <Navbar
@@ -133,10 +152,15 @@ export default function App() {
             onOpenResourceCategory={handleOpenResourceCategory}
             onSelectBlogPost={handleSelectBlogPost}
             onOrderProduct={setOrderModalProduct}
+            onBookHijama={handleBookHijama}
           />
         )}
 
         {activePage === 'about' && <AboutView onNavigate={navigateTo} />}
+
+        {activePage === 'hijama' && (
+          <HijamaView onBookHijama={handleBookHijama} />
+        )}
 
         {activePage === 'courses' && <CoursesView onNavigate={navigateTo} />}
 
@@ -169,7 +193,12 @@ export default function App() {
           />
         )}
 
-        {activePage === 'appointment' && <AppointmentView />}
+        {activePage === 'appointment' && (
+          <AppointmentView
+            initialCategory={bookingPreset.category}
+            initialTopic={bookingPreset.topic}
+          />
+        )}
 
         {activePage === 'signup' && (
           <SignUpView

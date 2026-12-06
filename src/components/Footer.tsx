@@ -39,6 +39,15 @@ export default function Footer({
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigate('hijama')}
+                  className="hover:text-[#F4EAD5] hover:underline transition-colors cursor-pointer text-left"
+                >
+                  সুন্নাহ হিজামা সেবা
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate('about')}
                   className="hover:text-[#F4EAD5] hover:underline transition-colors cursor-pointer text-left"
                 >
